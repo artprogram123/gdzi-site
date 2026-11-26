@@ -1,0 +1,94 @@
+<!-- Вставьте этот блок ПОСЛЕ секции с предметами, перед <div class="note"> -->
+<!-- Окно решения -->
+<div id="modal" style="display:none; position:fixed; inset:0; background:rgba(20,24,40,.7);
+     z-index:100; padding:20px; overflow-y:auto;">
+  <div style="max-width:560px; margin:40px auto; background:#fff; border-radius:20px;
+       padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.3);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <strong id="modalTitle" style="font-size:1.1rem;">Решение задачи</strong>
+      <button id="closeModal" style="border:none; background:#f0f2f8; width:34px; height:34px;
+              border-radius:10px; font-size:1.1rem; cursor:pointer;">✕</button>
+    </div>
+    <textarea id="taskInput" rows="4" placeholder="Вставьте условие задачи..."
+      style="width:100%; padding:14px; border:2px solid #e0e5f5; border-radius:12px;
+             font-family:inherit; font-size:1rem; resize:vertical; outline:none;"></textarea>
+    <button id="solveBtn" style="width:100%; margin-top:12px; padding:15px; border:none;
+            border-radius:12px; background:linear-gradient(135deg,#4f6df5,#7a3ff2);
+            color:#fff; font-size:1rem; font-weight:600; cursor:pointer;">
+      ✨ Решить с ИИ
+    </button>
+    <div id="answer" style="margin-top:18px; padding:16px; background:#f7f8fc;
+         border-radius:12px; font-size:.95rem; line-height:1.6; white-space:pre-wrap;
+         display:none;"></div>
+  </div>
+</div>
+
+<script>
+// ====== НАСТРОЙКА ======
+// Получите бесплатный ключ на https://openrouter.ai/keys
+// или https://aistudio.google.com/apikey
+const API_KEY = 'ВСТАВЬТЕ_ВАШ_КЛЮЧ_СЮДА';
+const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const MODEL   = 'google/gemini-2.0-flash-001'; // бесплатная модель
+
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const taskInput = document.getElementById('taskInput');
+const answerBox = document.getElementById('answer');
+const solveBtn = document.getElementById('solveBtn');
+
+// Открытие окна при клике на предмет
+document.getElementById('subjects').addEventListener('click', (e) => {
+  const card = e.target.closest('.subject');
+  if (!card) return;
+  modalTitle.textContent = card.querySelector('.name').textContent +
+    ' · ' + document.querySelector('.class-btn.active').textContent;
+  taskInput.value = '';
+  answerBox.style.display = 'none';
+  modal.style.display = 'block';
+});
+
+document.getElementById('closeModal').onclick = () => modal.style.display = 'none';
+modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+
+// Запрос к ИИ
+solveBtn.onclick = async () => {
+  const task = taskInput.value.trim();
+  if (!task) { alert('Введите условие задачи'); return; }
+  if (API_KEY.includes('ВСТАВЬТЕ')) {
+    alert('Сначала вставьте ваш API-ключ в переменную API_KEY в коде.');
+    return;
+  }
+
+  answerBox.style.display = 'block';
+  answerBox.textContent = '⏳ Думаю над решением...';
+  solveBtn.disabled = true;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role:'system', content:
+            'Ты — терпеливый школьный учитель. Реши задачу пошагово, ' +
+            'объясняя каждый шаг простым языком. В конце дай чёткий ответ.' },
+          { role:'user', content: task }
+        ]
+      })
+    });
+    const data = await res.json();
+    const text = data.choices?.[0]?.message?.content ||
+      'Не удалось получить ответ. Проверьте ключ и попробуйте снова.';
+    answerBox.textContent = text;
+  } catch (err) {
+    answerBox.textContent = 'Ошибка сети: ' + err.message;
+  } finally {
+    solveBtn.disabled = false;
+  }
+};
+</script>
